@@ -79,7 +79,7 @@ export function matchScore(student, project) {
   if (student.skills.includes(project.category)) score += 50;
   if (project.level === "pemula") score += 10;
   if (project.mode === "remote" || project.city === student.city) score += 15;
-  if (project.applicants.length <= 1) score += 5;
+  if ((project.applicantCount ?? project.applicants.length) <= 1) score += 5;
   return Math.min(100, score);
 }
 
@@ -120,3 +120,13 @@ export const escrowMeta = {
   released: { label: "Dicairkan", badge: "badge-green" },
   refunded: { label: "Dikembalikan", badge: "badge-slate" },
 };
+
+/** Badge dari hitungan project selesai per kategori (dipakai untuk mahasiswa lain, mis. pelamar). */
+export function badgesFromCounts(byCategory = {}) {
+  return categories.map((cat) => {
+    const count = Number(byCategory[cat.id] || 0);
+    const earned = [...badgeLevels].reverse().find((l) => count >= l.min) || null;
+    const next = badgeLevels.find((l) => count < l.min) || null;
+    return { category: cat.id, label: cat.label, short: cat.short, icon: cat.icon, count, level: earned, next };
+  });
+}

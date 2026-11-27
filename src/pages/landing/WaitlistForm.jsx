@@ -3,7 +3,6 @@ import { CheckCircle2, Loader2 } from "lucide-react";
 import { Field } from "../../components/ui";
 import { campuses, isCampusEmail } from "../../config";
 import { joinWaitlist } from "../../lib/waitlist";
-import { useStore } from "../../store/StoreContext";
 import { cn } from "../../lib/format";
 
 const roles = [
@@ -14,7 +13,6 @@ const roles = [
 ];
 
 export default function WaitlistForm({ onJoined }) {
-  const { actions } = useStore();
   const [role, setRole] = useState("mahasiswa");
   const [form, setForm] = useState({ fullName: "", email: "", whatsapp: "", campus: "", businessName: "", interest: "" });
   const [errors, setErrors] = useState({});
@@ -45,13 +43,6 @@ export default function WaitlistForm({ onJoined }) {
     try {
       const res = await joinWaitlist({ role, ...form });
       setResult(res);
-      actions.addWaitlist({
-        name: form.fullName.trim(),
-        role,
-        origin: isStudent ? form.campus : form.businessName.trim(),
-        email: form.email.trim().replace(/^(.{2}).*(@.*)$/, "$1***$2"),
-        createdAt: new Date().toISOString().slice(0, 10),
-      });
       onJoined?.(res);
     } catch (err) {
       setServerError(err.message);

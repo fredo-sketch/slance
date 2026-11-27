@@ -1,12 +1,13 @@
 import { Link, Route, Routes } from "react-router-dom";
 import { PublicLayout } from "./components/Layout";
 import Landing from "./pages/Landing";
-import { Login, Register } from "./pages/Auth";
+import { ForgotPassword, Login, LoginHub, Register, ResetPassword } from "./pages/Auth";
+import { Privacy, PublicPortfolio, Terms, TesterGuide } from "./pages/Public";
 import {
   StudentBrowse, StudentEarnings, StudentGuide, StudentLayout, StudentOverview, StudentPortfolio, StudentProfile, StudentProjectDetail, StudentProjects, StudentWorkspace,
 } from "./pages/student/Student";
 import { ClientLayout, ClientOverview, ClientPayments, ClientPost, ClientProfile, ClientProjectDetail, ClientProjects } from "./pages/client/Client";
-import { AdminEscrow, AdminLayout, AdminModeration, AdminOverview, AdminSurvey, AdminVerify, AdminWaitlist } from "./pages/admin/Admin";
+import { AdminEscrow, AdminFeedback, AdminLayout, AdminModeration, AdminOverview, AdminSurvey, AdminVerify, AdminWaitlist } from "./pages/admin/Admin";
 import { Logo } from "./components/ui";
 
 function NotFound() {
@@ -25,7 +26,14 @@ export default function App() {
     <Routes>
       <Route element={<PublicLayout />}>
         <Route index element={<Landing />} />
-        <Route path="masuk" element={<Login />} />
+        <Route path="masuk" element={<LoginHub />} />
+        <Route path="masuk/:role" element={<Login />} />
+        <Route path="lupa-sandi" element={<ForgotPassword />} />
+        <Route path="atur-sandi" element={<ResetPassword />} />
+        <Route path="p/:username" element={<PublicPortfolio />} />
+        <Route path="uji" element={<TesterGuide />} />
+        <Route path="privasi" element={<Privacy />} />
+        <Route path="ketentuan" element={<Terms />} />
         <Route path="daftar" element={<Register />} />
       </Route>
 
@@ -56,6 +64,7 @@ export default function App() {
         <Route path="moderasi" element={<AdminModeration />} />
         <Route path="escrow" element={<AdminEscrow />} />
         <Route path="waitlist" element={<AdminWaitlist />} />
+        <Route path="masukan" element={<AdminFeedback />} />
         <Route path="validasi" element={<AdminSurvey />} />
       </Route>
 

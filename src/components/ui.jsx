@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { cloneElement, isValidElement, useEffect, useId } from "react";
 import { Star, X, Inbox } from "lucide-react";
 import { cn, initials } from "../lib/format";
 
@@ -153,14 +153,20 @@ export function Tabs({ tabs, value, onChange }) {
 }
 
 export function Field({ label, hint, error, children, required }) {
+  const id = useId();
+  const note = error || hint;
+  // Hubungkan label ↔ kontrol agar terbaca pembaca layar dan klik label memfokuskan input.
+  const control = isValidElement(children) && !children.props.id
+    ? cloneElement(children, { id, "aria-invalid": error ? true : undefined, "aria-describedby": note ? `${id}-note` : undefined })
+    : children;
   return (
     <div>
-      <label className="label">
+      <label className="label" htmlFor={id}>
         {label}
-        {required && <span className="text-red-500"> *</span>}
+        {required && <span className="text-red-500" aria-hidden="true"> *</span>}
       </label>
-      {children}
-      {error ? <p className="mt-1 text-xs font-medium text-red-600">{error}</p> : hint ? <p className="hint">{hint}</p> : null}
+      {control}
+      {error ? <p id={`${id}-note`} role="alert" className="mt-1 text-xs font-medium text-red-600">{error}</p> : hint ? <p id={`${id}-note`} className="hint">{hint}</p> : null}
     </div>
   );
 }

@@ -58,7 +58,7 @@ export function ProjectCard({ project, client, matchScore, onOpen, footer }) {
         <div className="col-span-2 flex items-center gap-1.5"><Wallet size={14} className="shrink-0 text-navy-400" /><dt className="sr-only">Budget</dt><dd className="font-bold text-navy-900">{budgetRange(project.budgetMin, project.budgetMax)}</dd></div>
         <div className="flex items-center gap-1.5"><CalendarClock size={14} className="shrink-0 text-navy-400" /><dt className="sr-only">Tenggat</dt><dd><DeadlineText iso={project.deadline} /></dd></div>
         <div className="flex items-center gap-1.5"><MapPin size={14} className="shrink-0 text-navy-400" /><dt className="sr-only">Lokasi</dt><dd>{project.mode === "remote" ? "Remote" : `${project.city} · ${workModes[project.mode]}`}</dd></div>
-        <div className="flex items-center gap-1.5"><Users size={14} className="shrink-0 text-navy-400" /><dt className="sr-only">Pelamar</dt><dd>{project.applicants.length} pelamar</dd></div>
+        <div className="flex items-center gap-1.5"><Users size={14} className="shrink-0 text-navy-400" /><dt className="sr-only">Pelamar</dt><dd>{project.applicantCount ?? project.applicants.length} pelamar</dd></div>
       </dl>
       {footer ?? (
         <button onClick={() => onOpen?.(project)} className="btn btn-outline w-full">Lihat detail</button>

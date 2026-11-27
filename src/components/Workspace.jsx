@@ -25,20 +25,20 @@ export default function Workspace({ project, role }) {
   const verified = me?.verification === "approved";
   const close = () => { setModal(null); setText(""); setRating(5); };
 
-  const doApprove = () => {
-    actions.approve(project.id, rating, text.trim() || "Pekerjaan sesuai harapan.");
+  const doApprove = async () => {
+    if (!(await actions.approve(project.id, rating, text.trim() || "Pekerjaan sesuai harapan."))) return;
     toast("Project selesai. Dana dicairkan ke mahasiswa.");
     close();
   };
-  const doRevision = () => {
+  const doRevision = async () => {
     if (text.trim().length < 5) return toast("Tuliskan catatan revisi agar mahasiswa paham yang perlu diperbaiki.", "error");
-    actions.requestRevision(project.id, text.trim());
+    if (!(await actions.requestRevision(project.id, text.trim()))) return;
     toast("Permintaan revisi dikirim.", "info");
     close();
   };
-  const doDispute = () => {
+  const doDispute = async () => {
     if (text.trim().length < 10) return toast("Jelaskan masalahnya minimal 10 karakter.", "error");
-    actions.openDispute(project.id, isClient ? "klien" : "mahasiswa", text.trim());
+    if (!(await actions.openDispute(project.id, text.trim()))) return;
     toast("Sengketa diajukan. Admin SLance akan menengahi dan dana tetap ditahan.", "info");
     close();
   };
@@ -128,14 +128,14 @@ export default function Workspace({ project, role }) {
 
             {isClient && project.status === "funding" && (
               <>
-                <button disabled={!verified} onClick={() => { actions.fund(project.id); toast("Dana berhasil ditahan di escrow (simulasi)."); }} className="btn btn-brand w-full">
+                <button disabled={!verified} onClick={async () => { if (await actions.fund(project.id)) toast("Dana berhasil ditahan di escrow (simulasi)."); }} className="btn btn-brand w-full">
                   <Lock size={16} /> Danai escrow {rupiah(fees.clientTotal)}
                 </button>
                 <p className="text-xs text-navy-500">{verified ? "Simulasi: belum ada pembayaran sungguhan. Payment gateway diaktifkan menjelang peluncuran." : "Akunmu perlu diverifikasi admin sebelum bisa mendanai escrow."}</p>
               </>
             )}
             {!isClient && project.status === "in_progress" && (
-              <button onClick={() => { actions.submitWork(project.id); toast("Hasil dikirim. Menunggu persetujuan klien.", "info"); }} className="btn btn-primary w-full">
+              <button onClick={async () => { if (await actions.submitWork(project.id)) toast("Hasil dikirim. Menunggu persetujuan klien.", "info"); }} className="btn btn-primary w-full">
                 <Send size={16} /> Kirim hasil untuk disetujui
               </button>
             )}

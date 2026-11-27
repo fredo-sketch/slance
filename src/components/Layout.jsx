@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { LogOut, Menu, RotateCcw, X, ChevronsUpDown } from "lucide-react";
+import { LogOut, Menu, RotateCcw, X } from "lucide-react";
 import { Avatar, InstagramIcon, Logo } from "./ui";
 import { useStore, useToast } from "../store/StoreContext";
 import { brand } from "../config";
+import { FeedbackButton } from "./Feedback";
 import { cn } from "../lib/format";
 
 const roleHome = { mahasiswa: "/mahasiswa", klien: "/klien", admin: "/admin" };
@@ -140,27 +141,49 @@ export function PublicLayout() {
 }
 
 /* ---------------- Dashboard ---------------- */
-export function DashboardLayout({ role, items, accent = "navy" }) {
-  const { me, role: current, actions } = useStore();
-  const reset = actions.reset;
+export function FullPageState({ title, desc, action, spinner }) {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-navy-50/60 px-6 text-center">
+      <Logo variant="wordmark" className="h-8" />
+      {spinner && <div className="size-8 animate-spin rounded-full border-[3px] border-navy-200 border-t-brand-600" role="progressbar" aria-label="Memuat" />}
+      {title && <p className="text-lg font-extrabold text-navy-900">{title}</p>}
+      {desc && <p className="max-w-sm text-sm text-navy-600">{desc}</p>}
+      {action}
+    </div>
+  );
+}
+
+/* ---------------- Dashboard ---------------- */
+export function DashboardLayout({ role, items }) {
+  const { me, role: current, isDemo, ready, loading, session, loadError, refresh, actions } = useStore();
   const toast = useToast();
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
-  if (!me || current !== role) return <Navigate to="/masuk" replace />;
+  if (loading || !ready) return <FullPageState spinner title="Memuat data…" />;
+  if (!session) return <Navigate to={`/masuk/${role}`} replace />;
+  if (loadError || !me) {
+    return (
+      <FullPageState
+        title="Data tidak dapat dimuat"
+        desc={loadError || "Profil akunmu belum tersedia."}
+        action={<div className="flex gap-2"><button className="btn btn-primary" onClick={() => refresh()}>Coba lagi</button><button className="btn btn-ghost" onClick={() => actions.signOut().then(() => nav("/"))}>Keluar</button></div>}
+      />
+    );
+  }
+  if (current !== role) return <Navigate to={homeFor(current)} replace />;
 
-  const logout = () => {
-    actions.logout();
+  const logout = async () => {
+    await actions.signOut();
     nav("/");
   };
-  const switchRole = (r) => {
-    actions.loginDemo(r);
-    nav(homeFor(r));
-    setOpen(false);
-  };
-  const resetDemo = () => {
-    reset();
-    toast("Data demo dikembalikan ke kondisi awal.", "info");
+  const resetDemo = async () => {
+    if (!window.confirm("Kembalikan semua data uji ke kondisi awal? Perubahan yang dibuat penguji lain akan hilang.")) return;
+    setResetting(true);
+    const ok = await actions.resetDemo();
+    setResetting(false);
+    if (ok) toast("Data uji dikembalikan ke kondisi awal.", "info");
   };
 
   const sidebar = (
@@ -192,21 +215,18 @@ export function DashboardLayout({ role, items, accent = "navy" }) {
       </div>
 
       <div className="mt-auto space-y-3 border-t border-white/10 p-4">
-        <div className="rounded-xl bg-white/5 p-3">
-          <p className="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-gold-400 uppercase">
-            <ChevronsUpDown size={12} /> Mode demo · ganti peran
-          </p>
-          <div className="mt-2 grid grid-cols-3 gap-1">
-            {["mahasiswa", "klien", "admin"].map((r) => (
-              <button key={r} onClick={() => switchRole(r)} className={cn("cursor-pointer rounded-lg px-1 py-1.5 text-[11px] font-bold transition", r === role ? "bg-white text-navy-900" : "bg-white/10 text-navy-100 hover:bg-white/20")}>
-                {roleLabel[r]}
+        {isDemo && (
+          <div className="rounded-xl bg-white/5 p-3">
+            <p className="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-gold-400 uppercase">Akun uji · data simulasi</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-navy-300">Data ini dipakai bersama para penguji dan terpisah dari data pengguna asli.</p>
+            {role === "admin" && (
+              <button onClick={resetDemo} disabled={resetting} className="mt-2 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-white/10 px-2 py-1.5 text-[11px] font-semibold text-navy-100 hover:bg-white/20 disabled:opacity-60">
+                <RotateCcw size={12} /> {resetting ? "Mengatur ulang…" : "Reset data uji"}
               </button>
-            ))}
+            )}
           </div>
-          <button onClick={resetDemo} className="mt-2 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-navy-300 hover:bg-white/10 hover:text-white">
-            <RotateCcw size={12} /> Reset data demo
-          </button>
-        </div>
+        )}
+        <FeedbackButton />
         <div className="flex items-center gap-3">
           <Avatar name={me.name} size={36} className="!bg-brand-600" />
           <div className="min-w-0 flex-1">
