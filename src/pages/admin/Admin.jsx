@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { BarChart3, Briefcase, CheckCircle2, ClipboardList, FileCheck2, Flag, GraduationCap, Home, Lock, ShieldAlert, ShieldCheck, Store, TrendingUp, Users, Wallet, X, Gavel } from "lucide-react";
+import { BarChart3, Briefcase, CheckCircle2, ClipboardList, FileCheck2, Flag, GraduationCap, Home, Lock, ShieldAlert, ShieldCheck, Store, TrendingUp, Users, Wallet, X, Gavel, MessageSquare } from "lucide-react";
 import { DashboardLayout } from "../../components/Layout";
 import { Avatar, Empty, Modal, PageHeader, StatCard, Tabs } from "../../components/ui";
 import { CategoryIcon, EscrowBadge, StatusBadge } from "../../components/ProjectParts";
@@ -20,6 +20,7 @@ export function AdminLayout() {
     { to: "/admin/moderasi", label: "Moderasi Project", icon: Flag, badge: s.pendingProjects },
     { to: "/admin/escrow", label: "Escrow & Sengketa", icon: Lock, badge: s.openDisputes },
     { to: "/admin/waitlist", label: "Waitlist", icon: ClipboardList },
+    { to: "/admin/masukan", label: "Masukan Penguji", icon: MessageSquare },
     { to: "/admin/validasi", label: "Hasil Survei", icon: BarChart3 },
   ];
   return <DashboardLayout role="admin" items={items} />;
@@ -72,14 +73,14 @@ export function AdminOverview() {
 
 /* ---------- Verifikasi ---------- */
 export function AdminVerify() {
-  const { students, clients, actions } = useStore();
+  const { students, clients, actions, isDemo } = useStore();
   const toast = useToast();
   const [tab, setTab] = useState("mahasiswa");
   const [view, setView] = useState(null);
   const pendingS = students.filter((s) => s.verification === "pending");
   const pendingC = clients.filter((c) => c.verification === "pending");
-  const decide = (kind, id, status) => {
-    (kind === "mahasiswa" ? actions.verifyStudent : actions.verifyClient)(id, status);
+  const decide = async (kind, id, status) => {
+    if (!(await actions.verifyUser(id, status))) return;
     toast(status === "approved" ? "Akun disetujui." : "Akun ditolak.", status === "approved" ? "success" : "info");
     setView(null);
   };
@@ -128,7 +129,7 @@ export function AdminVerify() {
           <div className="space-y-4">
             <dl className="space-y-1.5 text-sm"><div className="flex justify-between gap-4"><dt className="text-navy-500">Email</dt><dd className="font-semibold">{view.item.email}</dd></div><div className="flex justify-between gap-4"><dt className="text-navy-500">Kampus</dt><dd className="text-right font-semibold">{view.item.campus}</dd></div><div className="flex justify-between gap-4"><dt className="text-navy-500">Prodi · semester</dt><dd className="font-semibold">{view.item.major} · {view.item.semester}</dd></div><div className="flex justify-between gap-4"><dt className="text-navy-500">File KTM</dt><dd className="font-semibold">{view.item.ktmName || (view.item.ktm ? "ktm.jpg" : "-")}</dd></div></dl>
             <ul className="space-y-2 rounded-xl bg-navy-50 p-3.5 text-sm">{studentChecks(view.item).map(([t, ok]) => <li key={t} className="flex items-center gap-2">{ok ? <CheckCircle2 size={16} className="text-emerald-600" /> : <X size={16} className="text-red-600" />}{t}</li>)}</ul>
-            <p className="text-xs text-navy-500">Dalam versi produksi, gambar KTM dibuka dari penyimpanan privat dan hanya terlihat oleh admin.</p>
+            <KtmViewer userId={view.item.id} hasKtm={view.item.ktm} demo={isDemo} />
           </div>
         )}
         {view?.kind === "klien" && (
@@ -146,7 +147,7 @@ export function AdminModeration() {
   const { projects, clientById, actions } = useStore();
   const toast = useToast();
   const queue = projects.filter((p) => p.moderation === "pending" || p.moderation === "flagged");
-  const decide = (id, status) => { actions.moderateProject(id, status); toast(status === "approved" ? "Project disetujui dan tampil ke mahasiswa." : "Project ditolak.", status === "approved" ? "success" : "info"); };
+  const decide = async (id, status) => { if (!(await actions.moderateProject(id, status))) return; toast(status === "approved" ? "Project disetujui dan tampil ke mahasiswa." : "Project ditolak.", status === "approved" ? "success" : "info"); };
   const lowBudget = (p) => p.budgetMax < 150000;
   return (
     <>
@@ -179,7 +180,7 @@ export function AdminEscrow() {
   const [tab, setTab] = useState("sengketa");
   const open = disputes.filter((d) => d.status === "open");
   const tx = projects.filter((p) => p.escrow !== "none");
-  const resolve = (id, r) => { actions.resolveDispute(id, r); toast(r === "release" ? "Dana dicairkan ke mahasiswa." : "Dana dikembalikan ke klien.", "info"); };
+  const resolve = async (id, r) => { if (!(await actions.resolveDispute(id, r))) return; toast(r === "release" ? "Dana dicairkan ke mahasiswa." : "Dana dikembalikan ke klien.", "info"); };
   return (
     <>
       <PageHeader title="Escrow & Sengketa" desc="Pantau dana yang ditahan dan putuskan sengketa antara klien dan mahasiswa." />
@@ -205,27 +206,86 @@ export function AdminEscrow() {
   );
 }
 
+/** Membuka KTM dari penyimpanan privat lewat tautan bertanda tangan yang berlaku 5 menit. */
+function KtmViewer({ userId, hasKtm, demo }) {
+  const { actions } = useStore();
+  const [state, setState] = useState({ url: null, busy: false, msg: "" });
+  useEffect(() => { setState({ url: null, busy: false, msg: "" }); }, [userId]);
+  if (!hasKtm) return <p className="text-xs text-red-600">Mahasiswa belum mengunggah KTM.</p>;
+  const open = async () => {
+    setState((x) => ({ ...x, busy: true, msg: "" }));
+    const url = await actions.ktmUrl(userId);
+    setState({ url, busy: false, msg: url ? "" : demo ? "Akun contoh tidak memiliki berkas KTM sungguhan." : "Berkas KTM tidak ditemukan." });
+  };
+  return (
+    <div>
+      {state.url ? (
+        <a href={state.url} target="_blank" rel="noreferrer" className="btn btn-outline btn-sm">Buka KTM (tautan 5 menit)</a>
+      ) : (
+        <button type="button" onClick={open} disabled={state.busy} className="btn btn-outline btn-sm">{state.busy ? "Memuat…" : "Lihat KTM"}</button>
+      )}
+      {state.msg && <p className="mt-1.5 text-xs text-navy-500">{state.msg}</p>}
+      <p className="mt-1.5 text-xs text-navy-500">KTM tersimpan privat dan hanya dapat dibuka admin.</p>
+    </div>
+  );
+}
+
 /* ---------- Waitlist ---------- */
 export function AdminWaitlist() {
-  const { waitlist } = useStore();
+  const { waitlist, isDemo } = useStore();
   const [live, setLive] = useState(undefined);
   useEffect(() => {
     let alive = true;
     getWaitlistStats().then((x) => alive && setLive(x));
     return () => { alive = false; };
   }, []);
-  const shown = waitlist.slice(0, 50);
   const roleLabel = { mahasiswa: "Mahasiswa", umkm: "UMKM", startup: "Startup", komunitas: "Komunitas" };
   return (
     <>
       <PageHeader title="Waitlist" desc="Calon pengguna yang mendaftar dari landing page." />
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-3">
-        <StatCard icon={Users} label="Pendaftar nyata (Supabase)" value={live === undefined ? "…" : live ? live.total : "n/a"} sub={live ? `${live.mahasiswa} mahasiswa · ${live.bisnis} pelaku usaha` : live === null ? "Tidak dapat terhubung" : "Memuat"} tone="green" />
-        <StatCard icon={ClipboardList} label="Contoh data tabel (demo)" value={waitlist.length} sub="hanya untuk tampilan" tone="navy" />
+        <StatCard icon={Users} label="Total pendaftar" value={live === undefined ? "…" : live ? live.total : "n/a"} sub={live ? `${live.mahasiswa} mahasiswa · ${live.bisnis} pelaku usaha` : live === null ? "Tidak dapat terhubung" : "Memuat"} tone="blue" />
       </div>
-      <p className="mb-3 rounded-xl bg-brand-50 px-4 py-3 text-xs leading-relaxed text-brand-900">Data pendaftar sungguhan tersimpan di tabel <code className="font-mono">waitlist</code> Supabase (aman, tidak bisa dibaca publik) dan dapat dilihat atau diekspor lewat Table Editor Supabase. Tabel di bawah memakai data contoh ditambah pendaftaran dari sesi browser ini.</p>
-      <div className="card overflow-x-auto"><table className="table-x min-w-[600px]"><thead><tr><th>#</th><th>Nama</th><th>Peran</th><th>Asal</th><th>Email</th><th>Daftar</th></tr></thead><tbody>{shown.map((w) => (
-        <tr key={w.id}><td className="tabular-nums text-navy-500">{w.id}</td><td className="font-semibold">{w.name}</td><td><span className={cn("badge", w.role === "mahasiswa" ? "badge-blue" : "badge-amber")}>{roleLabel[w.role]}</span></td><td>{w.origin}</td><td className="font-mono text-xs">{w.email}</td><td>{formatDate(w.createdAt)}</td></tr>))}</tbody></table></div>
+      {isDemo ? (
+        <Empty icon={Lock} title="Data waitlist disembunyikan di akun uji" desc="Akun admin uji sengaja tidak bisa melihat data pendaftar sungguhan. Masuk sebagai admin asli untuk melihat daftarnya." />
+      ) : waitlist.length === 0 ? (
+        <Empty icon={ClipboardList} title="Belum ada pendaftar" desc="Pendaftar dari landing page akan muncul di sini." />
+      ) : (
+        <div className="card overflow-x-auto"><table className="table-x min-w-[640px]"><thead><tr><th>#</th><th>Nama</th><th>Peran</th><th>Asal</th><th>Email</th><th>WhatsApp</th><th>Daftar</th></tr></thead><tbody>{waitlist.map((w, i) => (
+          <tr key={w.id}><td className="tabular-nums text-navy-500">{waitlist.length - i}</td><td className="font-semibold">{w.name}</td><td><span className={cn("badge", w.role === "mahasiswa" ? "badge-blue" : "badge-amber")}>{roleLabel[w.role] || w.role}</span></td><td>{w.origin || "-"}</td><td>{w.email}</td><td>{w.whatsapp || "-"}</td><td className="text-navy-500">{timeAgo(w.createdAt)}</td></tr>
+        ))}</tbody></table></div>
+      )}
+    </>
+  );
+}
+
+/* ---------- Masukan penguji ---------- */
+export function AdminFeedback() {
+  const { feedback } = useStore();
+  const catLabel = { bug: "Masalah", saran: "Saran", tampilan: "Tampilan", lainnya: "Lainnya" };
+  const tone = { bug: "badge-red", saran: "badge-blue", tampilan: "badge-amber", lainnya: "badge-slate" };
+  return (
+    <>
+      <PageHeader title="Masukan Penguji" desc="Catatan dan laporan dari pengguna yang sedang mencoba SLance." />
+      {feedback.length === 0 ? (
+        <Empty icon={ClipboardList} title="Belum ada masukan" desc="Masukan dikirim lewat tombol “Beri masukan” di dalam aplikasi." />
+      ) : (
+        <ul className="space-y-3">
+          {feedback.map((f) => (
+            <li key={f.id} className="card card-pad">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-navy-500">
+                <span className={cn("badge", tone[f.category])}>{catLabel[f.category]}</span>
+                <span className="font-semibold text-navy-800">{f.author || "Pengguna"}</span>
+                <span>· {f.role}</span>
+                {f.page && <span className="truncate">· {f.page}</span>}
+                {f.rating ? <span>· {"★".repeat(f.rating)}</span> : null}
+                <span className="ml-auto">{timeAgo(f.createdAt)}</span>
+              </div>
+              <p className="mt-2 text-sm leading-relaxed whitespace-pre-line text-navy-800">{f.message}</p>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }

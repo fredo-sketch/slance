@@ -7,8 +7,8 @@ import { CategoryIcon, DeadlineText, EscrowBadge, FeeBreakdown, LevelBadge, Stat
 import Workspace from "../../components/Workspace";
 import { useStore, useToast } from "../../store/StoreContext";
 import { categories, categoryById, cities, workModes } from "../../config";
-import { badgeProgress, calcFees } from "../../lib/selectors";
-import { budgetRange, cn, dayOffset, formatDate, rupiah, timeAgo, uid } from "../../lib/format";
+import { badgesFromCounts, calcFees } from "../../lib/selectors";
+import { budgetRange, cn, dayOffset, formatDate, rupiah, timeAgo } from "../../lib/format";
 
 const projectsOfClient = (projects, id) => projects.filter((p) => p.clientId === id);
 
@@ -91,7 +91,7 @@ export function ClientPost() {
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
   const num = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value.replace(/\D/g, "") }));
 
-  const submit = (ev) => {
+  const submit = async (ev) => {
     ev.preventDefault();
     const e = {};
     const min = Number(f.budgetMin), max = Number(f.budgetMax);
@@ -105,15 +105,14 @@ export function ClientPost() {
     if (!f.deadline || f.deadline < dayOffset(1)) e.deadline = "Tenggat harus di masa depan.";
     setErr(e);
     if (Object.keys(e).length) return;
-    const id = uid("p");
-    actions.postProject({
-      id, clientId: me.id, title: f.title.trim(), category: f.category, description: f.description.trim(), deliverables,
+    const ok = await actions.postProject({
+      title: f.title.trim(), category: f.category, description: f.description.trim(), deliverables,
       skills: f.skills.split(",").map((x) => x.trim()).filter(Boolean), budgetMin: min, budgetMax: max, city: f.city, mode: f.mode,
-      deadline: f.deadline, durationDays: Number(f.durationDays) || 7, level: f.level, status: "open", moderation: "pending", createdAt: dayOffset(0),
-      applicants: [], hiredStudentId: null, price: 0, escrow: "none", milestones: [], review: null,
+      deadline: f.deadline, durationDays: Number(f.durationDays) || 7, level: f.level,
     });
+    if (!ok) return;
     toast("Project dikirim. Setelah ditinjau admin, project tampil untuk mahasiswa.");
-    nav(`/klien/project/${id}`);
+    nav("/klien/project");
   };
 
   return (
@@ -198,7 +197,7 @@ export function ClientProjectDetail() {
 }
 
 function OpenProject({ project: p }) {
-  const { actions, studentById, projects } = useStore();
+  const { actions, studentById, reputationOf } = useStore();
   const toast = useToast();
   const [confirm, setConfirm] = useState(null);
   const pending = p.moderation === "pending";
@@ -206,11 +205,10 @@ function OpenProject({ project: p }) {
 
   const ranked = useMemo(
     () => p.applicants.map((a) => ({ a, s: studentById(a.studentId) })).filter((x) => x.s).map((x) => {
-      const done = projects.filter((q) => q.hiredStudentId === x.s.id && q.status === "completed");
-      const ratings = done.map((q) => q.review?.rating).filter(Boolean);
-      return { ...x, done: done.length, rating: ratings.length ? ratings.reduce((m, n) => m + n, 0) / ratings.length : null, badges: badgeProgress(projects, x.s.id).filter((b) => b.level) };
+      const rep = reputationOf(x.s.id);
+      return { ...x, done: rep.completed, rating: rep.rating ? Number(rep.rating) : null, badges: badgesFromCounts(rep.byCategory).filter((b) => b.level) };
     }),
-    [p.applicants, studentById, projects],
+    [p.applicants, studentById, reputationOf],
   );
 
   return (
@@ -251,7 +249,7 @@ function OpenProject({ project: p }) {
       </section>
 
       <Modal open={!!confirm} onClose={() => setConfirm(null)} title="Pilih mahasiswa ini?" size="sm"
-        footer={<><button className="btn btn-ghost" onClick={() => setConfirm(null)}>Batal</button><button className="btn btn-primary" onClick={() => { actions.hire(p.id, confirm.a.id); toast(`${confirm.s.name} dipilih. Lanjutkan dengan mendanai escrow.`); setConfirm(null); }}>Ya, pilih</button></>}>
+        footer={<><button className="btn btn-ghost" onClick={() => setConfirm(null)}>Batal</button><button className="btn btn-primary" onClick={async () => { const c = confirm; if (await actions.hire(c.a.id)) { toast(`${c.s.name} dipilih. Lanjutkan dengan mendanai escrow.`); setConfirm(null); } }}>Ya, pilih</button></>}>
         {confirm && <div className="space-y-4"><p className="text-sm text-navy-600">Pelamar lain akan diberi tahu bahwa project ini sudah terisi. Langkah berikutnya adalah mendanai escrow.</p><FeeBreakdown fees={calcFees(confirm.a.price)} view="klien" /></div>}
       </Modal>
     </div>
@@ -288,12 +286,11 @@ export function ClientPayments() {
 export function ClientProfile() {
   const { me, actions } = useStore();
   const toast = useToast();
-  const [f, setF] = useState({ name: me.name, owner: me.owner, type: me.type, city: me.city, whatsapp: me.whatsapp, about: me.about });
-  const save = (e) => {
+  const [f, setF] = useState({ name: me.name, owner: me.owner || "", type: me.type || "", city: me.city || "", whatsapp: me.whatsapp || "", about: me.about || "" });
+  const save = async (e) => {
     e.preventDefault();
     if (f.name.trim().length < 2) return toast("Nama usaha tidak boleh kosong.", "error");
-    actions.updateClient(me.id, { ...f, name: f.name.trim(), about: f.about.trim() });
-    toast("Profil usaha diperbarui.");
+    if (await actions.updateClient({ ...f, name: f.name.trim(), about: f.about.trim() })) toast("Profil usaha diperbarui.");
   };
   return (
     <>

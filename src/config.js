@@ -116,8 +116,16 @@ export const faqs = [
   },
   {
     q: "Apakah pembayaran sudah bisa dipakai sekarang?",
-    a: "SLance masih tahap pra-peluncuran. Saat ini kamu bisa bergabung ke waitlist dan mencoba demo platform dengan data contoh. Payment gateway akan diaktifkan menjelang peluncuran.",
+    a: "SLance masih tahap pra-peluncuran. Saat ini kamu bisa bergabung ke waitlist dan mencoba platform memakai akun uji dengan data simulasi. Payment gateway akan diaktifkan menjelang peluncuran.",
   },
 ];
 
 export const isCampusEmail = (email = "") => /^[^\s@]+@([a-z0-9-]+\.)*ac\.id$/i.test(email.trim());
+
+/** Akun uji bersama (data simulasi, terpisah dari data pengguna asli). Aman ditampilkan: hanya membuka data contoh. */
+export const demoPassword = "SLance#Uji2026";
+export const demoAccounts = {
+  mahasiswa: { email: "mahasiswa@slance.test", label: "Mahasiswa", who: "Nadia Safitri · Sistem Informasi UNNES" },
+  klien: { email: "klien@slance.test", label: "Klien", who: "Kopi Senja Semarang · Kafe" },
+  admin: { email: "admin@slance.test", label: "Admin", who: "Admin uji · verifikasi, moderasi, escrow" },
+};

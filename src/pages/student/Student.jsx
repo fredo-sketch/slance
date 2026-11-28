@@ -211,14 +211,14 @@ export function StudentProjectDetail() {
   const fees = calcFees(Number(price) || 0);
 
   const openApply = () => { setPrice(String(Math.round((p.budgetMin + p.budgetMax) / 2 / 1000) * 1000)); setMsg(""); setErr({}); setOpen(true); };
-  const submit = () => {
+  const submit = async () => {
     const e = {};
     const n = Number(price);
     if (!n || n < 50000) e.price = "Masukkan tawaran minimal Rp50.000.";
     if (msg.trim().length < 20) e.msg = "Tulis pesan minimal 20 karakter agar klien mengenalmu.";
     setErr(e);
     if (Object.keys(e).length) return;
-    actions.apply(p.id, { id: uid("ap"), studentId: me.id, message: msg.trim(), price: n, status: "pending", createdAt: dayOffset(0) });
+    if (!(await actions.apply(p.id, { message: msg.trim(), price: n }))) return;
     toast("Lamaran terkirim. Klien akan meninjau profilmu.");
     setOpen(false);
   };
@@ -252,11 +252,11 @@ export function StudentProjectDetail() {
               <DetailRow label="Tenggat"><DeadlineText iso={p.deadline} /> · {formatDate(p.deadline)}</DetailRow>
               <DetailRow label="Estimasi">{p.durationDays} hari</DetailRow>
               <DetailRow label="Mode">{p.mode === "remote" ? "Remote" : `${p.city} · ${workModes[p.mode]}`}</DetailRow>
-              <DetailRow label="Pelamar">{p.applicants.length} orang</DetailRow>
+              <DetailRow label="Pelamar">{p.applicantCount ?? p.applicants.length} orang</DetailRow>
             </dl>
             {mine ? (
               <div className="rounded-xl bg-brand-50 p-3.5 text-sm"><p className="font-bold text-brand-900">Kamu sudah melamar</p><p className="text-brand-800">Tawaran {rupiah(mine.price)} · {mine.status === "pending" ? "menunggu keputusan klien" : mine.status === "rejected" ? "tidak terpilih" : "diterima"}</p>
-                {mine.status === "pending" && <button onClick={() => { actions.withdrawApplication(p.id, me.id); toast("Lamaran ditarik.", "info"); }} className="mt-2 cursor-pointer text-xs font-bold text-red-700 hover:underline">Tarik lamaran</button>}
+                {mine.status === "pending" && <button onClick={async () => { if (await actions.withdrawApplication(p.id)) toast("Lamaran ditarik.", "info"); }} className="mt-2 cursor-pointer text-xs font-bold text-red-700 hover:underline">Tarik lamaran</button>}
               </div>
             ) : (
               <>
@@ -343,9 +343,9 @@ export function StudentPortfolio() {
   const done = projectsOfStudent(projects, me.id).filter((p) => p.status === "completed").sort((a, b) => (b.completedAt || "").localeCompare(a.completedAt || ""));
   const s = statsOf(me.id);
   const badges = badgeProgress(projects, me.id).filter((b) => b.level);
-  const url = `slance.vercel.app/p/${me.username}`;
+  const url = `${window.location.host}/p/${me.username}`;
   const copy = async () => {
-    try { await navigator.clipboard.writeText(`https://${url}`); toast("Tautan portofolio disalin."); } catch { toast("Tidak bisa menyalin otomatis. Salin tautannya secara manual.", "error"); }
+    try { await navigator.clipboard.writeText(`${window.location.origin}/p/${me.username}`); toast("Tautan portofolio disalin."); } catch { toast("Tidak bisa menyalin otomatis. Salin tautannya secara manual.", "error"); }
   };
   return (
     <>
@@ -400,11 +400,11 @@ export function StudentEarnings() {
   const history = projectsOfStudent(projects, me.id).filter((p) => p.escrow !== "none").sort((a, b) => (b.completedAt || b.deadline).localeCompare(a.completedAt || a.deadline));
   const mypay = payouts.filter((x) => x.studentId === me.id);
 
-  const doWithdraw = () => {
+  const doWithdraw = async () => {
     const n = Number(amount);
     if (!n || n < 50000) return toast("Penarikan minimal Rp50.000.", "error");
     if (n > s.available) return toast("Jumlah melebihi saldo yang bisa ditarik.", "error");
-    actions.withdraw(me.id, n);
+    if (!(await actions.withdraw(n))) return;
     toast(`Penarikan ${rupiah(n)} diajukan (simulasi).`);
     setOpen(false); setAmount("");
   };
@@ -439,18 +439,36 @@ export function StudentEarnings() {
 export function StudentProfile() {
   const { me, projects, actions } = useStore();
   const toast = useToast();
-  const [f, setF] = useState({ name: me.name, major: me.major, semester: me.semester, city: me.city, campus: me.campus, bio: me.bio, skills: me.skills });
+  const [f, setF] = useState({ name: me.name, major: me.major, semester: me.semester, city: me.city || "Semarang", campus: me.campus, bio: me.bio || "", skills: me.skills || [] });
   const progress = badgeProgress(projects, me.id);
   const toggle = (id) => setF((s) => ({ ...s, skills: s.skills.includes(id) ? s.skills.filter((x) => x !== id) : [...s.skills, id] }));
-  const save = (e) => {
+  const save = async (e) => {
     e.preventDefault();
     if (f.name.trim().length < 2) return toast("Nama tidak boleh kosong.", "error");
-    actions.updateStudent(me.id, { ...f, name: f.name.trim(), semester: Number(f.semester), bio: f.bio.trim() });
-    toast("Profil diperbarui.");
+    if (await actions.updateStudent({ ...f, name: f.name.trim(), semester: Number(f.semester), bio: f.bio.trim() })) toast("Profil diperbarui.");
+  };
+  const [uploading, setUploading] = useState(false);
+  const onKtm = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!/^image\/(png|jpe?g|webp)$/.test(file.type) && file.type !== "application/pdf") return toast("Gunakan file JPG, PNG, WebP, atau PDF.", "error");
+    if (file.size > 3 * 1024 * 1024) return toast("Ukuran file maksimal 3 MB.", "error");
+    setUploading(true);
+    const ok = await actions.uploadKtm(file);
+    setUploading(false);
+    if (ok) toast("KTM terunggah. Admin akan memverifikasinya.");
   };
   return (
     <>
       <PageHeader title="Profil & Skill Badge" desc="Badge naik otomatis dari jumlah project selesai di tiap kategori." />
+      {(!me.ktm || me.verification === "rejected") && (
+        <section className="card card-pad mb-6 border-amber-300 bg-amber-50/60">
+          <h2 className="font-extrabold text-amber-900">{me.ktm ? "Verifikasi ditolak: unggah ulang KTM" : "Unggah KTM untuk verifikasi"}</h2>
+          <p className="mt-1 text-sm text-amber-900/80">Admin memerlukan foto KTM yang jelas untuk memastikan kamu mahasiswa aktif. JPG/PNG/WebP/PDF, maks. 3 MB. Disimpan privat.</p>
+          <label className="btn btn-primary mt-3 inline-flex cursor-pointer">{uploading ? "Mengunggah…" : "Pilih file KTM"}<input type="file" className="sr-only" disabled={uploading} accept="image/png,image/jpeg,image/webp,application/pdf" onChange={onKtm} /></label>
+        </section>
+      )}
       <section className="card card-pad">
         <h2 className="font-extrabold">Skill Badge</h2>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
