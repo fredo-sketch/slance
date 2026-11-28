@@ -89,7 +89,7 @@ export function Login() {
   const demo = demoAccounts[target];
 
   if (!meta) return <Navigate to="/masuk" replace />;
-  if (session && role) return <Navigate to={homeFor(role)} replace />;
+  if (session && role && !busy) return <Navigate to={homeFor(role)} replace />;
 
   const fill = () => { setEmail(demo.email); setPassword(demoPassword); setError(""); };
   const submit = async (ev) => {

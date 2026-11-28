@@ -14,20 +14,22 @@ const errors = [];
 async function ctx(opts = {}) {
   const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...opts });
   const page = await c.newPage();
-  page.setDefaultTimeout(8000);
+  page.setDefaultTimeout(8000); globalThis.__page = page;
   page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
   page.on("console", (m) => { if (m.type() === "error" && !/favicon|Failed to load resource/.test(m.text())) errors.push(`console: ${m.text()}`); });
   return { c, page };
 }
+let shot = 0;
 const step = async (name, fn) => {
   try { await fn(); results.push(["ok", name]); console.log("  ok  ", name); }
-  catch (e) { results.push(["FAIL", name, e.message.split("\n")[0]]); console.log("  FAIL", name, "→", e.message.split("\n")[0]); }
+  catch (e) { try { await globalThis.__page?.screenshot({ path: `/tmp/fail-${++shot}.png` }); } catch {}
+    results.push(["FAIL", name, e.message.split("\n")[0]]); console.log("  FAIL", name, "→", e.message.split("\n").slice(0, 4).join(" | ")); }
 };
 async function login(page, role) {
   await page.goto(`${BASE}/masuk/${role}`);
   await page.getByRole("button", { name: "Isi otomatis" }).click();
   await page.getByRole("button", { name: "Masuk", exact: true }).click();
-  await page.waitForURL(new RegExp(`/${role}$`));
+  await page.waitForURL(`${BASE}/${role}`);
 }
 const logout = async (page) => { await page.getByRole("button", { name: "Keluar" }).first().click(); await page.waitForURL(`${BASE}/`); };
 
@@ -105,7 +107,7 @@ const title = `Desain katalog produk E2E ${Date.now() % 100000}`;
   await step("mahasiswa melamar project (harga + pesan)", async () => {
     await login(page, "mahasiswa");
     await page.goto(`${BASE}/mahasiswa/cari`);
-    await page.getByText(title).first().click();
+    await page.locator("article, div").filter({ hasText: title }).filter({ has: page.getByRole("button", { name: "Lihat detail" }) }).last().getByRole("button", { name: "Lihat detail" }).click();
     await page.getByRole("button", { name: "Lamar project ini" }).click();
     await page.getByLabel(/Pesan untuk klien/).fill("Saya pernah membuat katalog serupa dan bisa mulai minggu ini juga.");
     await page.getByRole("button", { name: /Kirim lamaran/ }).click();
