@@ -21,12 +21,13 @@ Komisi platform: klien membayar biaya layanan 5% di atas harga project, mahasisw
 
 ## Status
 
-**Tahap 1: frontend + waitlist (saat ini).**
+**Tahap uji coba pengguna (user testing).**
 
-- Waitlist: **sudah terhubung ke Supabase** (data nyata).
-- Dashboard mahasiswa, klien, dan admin: memakai **data contoh** yang disimpan di `localStorage` browser. Masuk lewat tombol peran di halaman `/masuk`; tersedia tombol *Reset data demo* di sidebar.
+- Akun, data project, lamaran, escrow (simulasi), sengketa, penarikan, masukan, dan waitlist tersimpan di **Supabase** (Auth + Postgres + Storage). Semua aturan bisnis dan izin diperiksa di server (fungsi `SECURITY DEFINER`), bukan di browser.
+- Tiga pintu masuk terpisah: `/masuk/mahasiswa`, `/masuk/klien`, `/masuk/admin`.
+- **Akun uji bersama** (data simulasi, terpisah dari data pengguna asli): `mahasiswa@slance.test`, `klien@slance.test`, `admin@slance.test`, kata sandi `SLance#Uji2026`. Admin uji punya tombol *Reset data uji*.
 - Escrow & penarikan: **simulasi**, belum ada payment gateway.
-- Login sungguhan (Supabase Auth), penyimpanan KTM, dan sinkronisasi data project ke database: **tahap berikutnya**.
+- Halaman `/privasi` dan `/ketentuan` masih **draf**, belum ditinjau ahli hukum.
 
 ## Tech stack
 
@@ -50,7 +51,41 @@ npm run build          # build produksi ke folder dist/
 
 ## Database (Supabase)
 
-Skema waitlist ada di `supabase/migrations/`. Tabel `waitlist` dikunci dengan Row Level Security tanpa policy, sehingga publik **tidak bisa membaca atau menulis langsung**. Pendaftaran lewat fungsi `join_waitlist` dan statistik publik lewat `waitlist_stats`. Data pendaftar dilihat atau diekspor dari *Table Editor* di dashboard Supabase.
+Migrasi ada di `supabase/migrations/` (jalankan berurutan):
+
+| Berkas | Isi |
+| --- | --- |
+| `..._01_core_schema.sql` | Tabel, trigger pendaftaran, RLS aktif tanpa policy |
+| `..._02_actions.sql` | Fungsi aksi (posting, lamar, escrow, sengketa, dll.) |
+| `..._03_snapshot.sql` | `get_snapshot` per peran dan portofolio publik |
+| `..._04_storage_and_admin.sql` | Bucket KTM privat, `cancel_project`, `make_admin` |
+| `..._05_demo_seed.sql` | Data contoh, 3 akun uji, `reset_demo_data` (dibuat oleh `supabase/tools/gen-seed.mjs`) |
+
+Semua tabel dikunci (RLS tanpa policy); aplikasi hanya memanggil fungsi RPC. Data uji dan data asli dipisahkan lewat kolom `is_demo`.
+
+### Pengaturan di dashboard Supabase
+
+1. Authentication, Providers, Email: matikan **Confirm email** selama masa uji.
+2. Authentication, URL Configuration: isi Site URL dan Redirect URL dengan domain situs (termasuk `/atur-sandi`).
+3. Authentication: set minimal panjang password 8.
+4. Daftar akun biasa lewat aplikasi, lalu di SQL Editor jalankan `select public.make_admin('email-anda');` untuk membuat admin asli.
+
+SMTP bawaan Supabase sangat terbatas, sehingga email reset sandi bisa tertunda jika banyak dicoba.
+
+## Pengujian
+
+```bash
+npm install
+node --test supabase/tests/db.test.mjs   # tes database (Postgres lokal PGlite + migrasi asli)
+
+# E2E browser (butuh Playwright terpasang global dan Chromium)
+PORT=54321 node supabase/tests/harness/server.mjs &   # Supabase tiruan
+VITE_SUPABASE_URL=http://127.0.0.1:54321 VITE_SUPABASE_ANON_KEY=test-anon-key npx vite build --outDir dist-test
+npx vite preview --outDir dist-test --port 4173 &
+node e2e/run.mjs
+```
+
+Mulai ulang server tiruan sebelum tiap run E2E agar databasenya segar.
 
 ## Menambahkan foto tim
 
@@ -62,10 +97,12 @@ Ganti nama anggota di `src/config.js` (bagian `team`), lalu taruh foto persegi d
 public/logo/        Logo SVG (ikon, wordmark, wordmark + tagline)
 logo/               Logo asli
 src/config.js       Brand, komisi, kategori, kampus, tim, FAQ
-src/data/           Data contoh dan hasil survei
-src/store/          State bersama (localStorage) untuk mode demo
+src/data/           Data contoh (sumber seed) dan hasil survei
+src/store/          Lapisan data Supabase (sesi, snapshot, aksi)
 src/pages/          Landing, auth, dan dashboard (student / client / admin)
 supabase/migrations Skema database
+supabase/tests      Tes database dan server Supabase tiruan
+e2e/                Uji end-to-end browser
 ```
 
 ## Data survei

@@ -93,7 +93,7 @@ export function Footer() {
       <div className="border-t border-white/10">
         <div className="container-x flex flex-col gap-2 py-5 text-xs text-navy-400 sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} SLance. {brand.course}.</p>
-          <p>Tahap pra-peluncuran. Data dalam mode demo bersifat contoh.</p>
+          <p>Tahap pra-peluncuran. Pembayaran escrow masih simulasi.</p>
         </div>
       </div>
     </footer>

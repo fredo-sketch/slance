@@ -41,7 +41,7 @@ function Hero() {
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <a href="#waitlist" className="btn btn-gold btn-lg">Join Waitlist <ArrowRight size={18} /></a>
-            <Link to="/masuk" className="btn btn-lg border border-white/25 text-white hover:bg-white/10">Coba demo platform</Link>
+            <Link to="/masuk" className="btn btn-lg border border-white/25 text-white hover:bg-white/10">Coba platform (akun uji)</Link>
           </div>
           <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-navy-200">
             {["Hanya mahasiswa terverifikasi", "Dana aman lewat escrow", "Gratis untuk mendaftar"].map((t) => (

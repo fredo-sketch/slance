@@ -182,10 +182,11 @@ console.log("Pendaftaran & masukan");
     await page.waitForURL(/\/mahasiswa$/);
     await page.getByText(/verifikasi/i).first().waitFor();
   });
-  await step("akun baru tidak bisa melamar sebelum diverifikasi (tombol nonaktif)", async () => {
+  await step("akun asli baru: banner verifikasi tampil & tidak melihat project dunia uji", async () => {
     await page.goto(`${BASE}/mahasiswa/cari`);
-    await page.getByText("Desain 12 template feed Instagram").first().click();
-    assert.equal(await page.getByRole("button", { name: "Lamar project ini" }).isDisabled(), true);
+    await page.getByText("Akun menunggu verifikasi admin").waitFor();
+    await page.getByText("Tidak ada project yang cocok").waitFor();
+    assert.equal(await page.getByText("Desain 12 template feed Instagram").count(), 0);
   });
   await step("kirim masukan dari sidebar", async () => {
     await page.getByRole("button", { name: "Beri masukan" }).first().click();

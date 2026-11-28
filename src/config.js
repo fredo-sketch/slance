@@ -116,7 +116,7 @@ export const faqs = [
   },
   {
     q: "Apakah pembayaran sudah bisa dipakai sekarang?",
-    a: "SLance masih tahap pra-peluncuran. Saat ini kamu bisa bergabung ke waitlist dan mencoba demo platform dengan data contoh. Payment gateway akan diaktifkan menjelang peluncuran.",
+    a: "SLance masih tahap pra-peluncuran. Saat ini kamu bisa bergabung ke waitlist dan mencoba platform memakai akun uji dengan data simulasi. Payment gateway akan diaktifkan menjelang peluncuran.",
   },
 ];
 
