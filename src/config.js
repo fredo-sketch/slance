@@ -87,10 +87,10 @@ export const campuses = [
 // TEMPLATE: ganti `name` dengan nama anggota, lalu taruh foto di public/team/<slug>.jpg
 // (rasio persegi). Kalau foto belum ada, otomatis tampil inisial.
 export const team = [
-  { slug: "anggota-1", name: "Nama Anggota 1", role: "CEO / Product Manager", desc: "Arah produk, prioritas fitur, dan strategi bisnis SLance." },
-  { slug: "anggota-2", name: "Nama Anggota 2", role: "Chief Marketing Officer", desc: "Pemasaran, komunitas kampus, dan akuisisi pengguna awal." },
-  { slug: "anggota-3", name: "Nama Anggota 3", role: "Chief Technology Officer", desc: "Arsitektur platform, pengembangan web, dan keamanan data." },
-  { slug: "anggota-4", name: "Nama Anggota 4", role: "Chief Financial Officer", desc: "Model pendapatan, skema escrow, dan perencanaan keuangan." },
+  { slug: "anggota-1", name: "Muhammad Zahi Ustadzi", role: "CEO / Product Manager", desc: "Arah produk, prioritas fitur, dan strategi bisnis SLance." },
+  { slug: "anggota-2", name: "Evo Yuche Naviu Razaq", role: "Chief Marketing Officer", desc: "Pemasaran, komunitas kampus, dan akuisisi pengguna awal." },
+  { slug: "anggota-3", name: "Yepta Fredo Januarta", role: "Chief Technology Officer", desc: "Arsitektur platform, pengembangan web, dan keamanan data." },
+  { slug: "anggota-4", name: "Ahmad Yusuf Maulana", role: "Chief Financial Officer", desc: "Model pendapatan, skema escrow, dan perencanaan keuangan." },
 ];
 
 export const faqs = [
